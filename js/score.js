@@ -1,6 +1,6 @@
 // Everything becomes MusicXML, and everything played is read back from MusicXML:
 // that way the sheet music and the falling notes can never disagree.
-import { STEP_PC, spell, toButtons, oompah, buttonNotes, KEY_LOW, KEY_HIGH, mod } from './theory.js';
+import { STEP_PC, ACC, spell, toButtons, oompah, buttonNotes, KEY_LOW, KEY_HIGH, mod } from './theory.js';
 
 const Q = 12; // ticks per quarter note when writing
 const TYPES = { 48: ['whole'], 36: ['half', 1], 24: ['half'], 18: ['quarter', 1], 12: ['quarter'], 9: ['eighth', 1], 6: ['eighth'], 3: ['16th'], 8: ['quarter', 0, 1], 4: ['eighth', 0, 1] };
@@ -52,7 +52,7 @@ export function writeXML(s) {
               const start = e && pc.a + pc.d < e.t + e.d, stop = e && pc.a > e.t;
               x += '<note>' + (ni ? '<chord/>' : '');
               if (n === null) x += '<rest/>';
-              else { const k = spell(n, s.key); x += `<pitch><step>${k.step}</step>${k.alter ? `<alter>${k.alter}</alter>` : ''}<octave>${k.octave}</octave></pitch>`; }
+              else { const k = spell(n, s.spell ?? s.key); x += `<pitch><step>${k.step}</step>${k.alter ? `<alter>${k.alter}</alter>` : ''}<octave>${k.octave}</octave></pitch>`; }
               x += `<duration>${pc.d}</duration>` + (stop ? '<tie type="stop"/>' : '') + (start ? '<tie type="start"/>' : '') + tail + `<type>${type}</type>` + (dot ? '<dot/>' : '');
               if (tr) x += '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
               x += `<staff>${si + 1}</staff>`;
@@ -101,7 +101,7 @@ export function starterXML(s) {
     if (cb[i] !== '-') for (const c of cb[i].split(/\s+/)) { const [n, d] = c.split(':'); chords.push({ t: ct / Q, ...parseChord(n) }); ct += (d ? +d * Q : len); }
   });
   if (cb.length !== bars.length) throw Error(`${s.title}: ${cb.length} chord bars for ${bars.length}`);
-  const presses = oompah(bars.map(b => ({ t: b.t / Q, len: b.len / Q, beat: 1, beats: b.beats, pickup: b.pickup })), chords, s.key);
+  const presses = oompah(bars.map(b => ({ t: b.t / Q, len: b.len / Q, beat: b.type === 8 ? 1.5 : 1, beats: b.type === 8 ? b.beats / 3 : b.beats, pickup: b.pickup })), chords, s.key);
   let prev = '';
   const left = presses.map(p => {
     let notes = buttonNotes(p.col, p.row).sort((a, b) => a - b), word;
@@ -109,7 +109,7 @@ export function starterXML(s) {
     else { word = ['M', 'm', '7', 'd'][p.row - 2]; const k = p.col + word; if (k === prev) word = undefined; else prev = k; }
     return { t: Math.round(p.t * Q), d: Math.round(p.d * Q), notes, word };
   });
-  return writeXML({ title: s.title, composer: s.by, key: s.key, bpm: s.bpm, bars, parts: [{ name: 'Accordion', staves: [{ clef: 'treble', ev }, { clef: 'bass', ev: left }] }] });
+  return writeXML({ title: s.title, composer: s.by, key: s.key, spell: s.spell, bpm: s.bpm, bars, parts: [{ name: 'Accordion', staves: [{ clef: 'treble', ev }, { clef: 'bass', ev: left }] }] });
 }
 
 /* ---------- MIDI ---------- */
@@ -219,7 +219,7 @@ export function readXML(xml, opts = {}) {
           const at = isChord ? chordAt : pos; if (!isChord) { chordAt = pos; pos += d; max = Math.max(max, pos); }
           const p = e.querySelector('pitch'); if (!p || e.querySelector('cue')) break;
           const ties = [...e.querySelectorAll('tie')].map(x => x.getAttribute('type'));
-          notes.push({ m: mi, off: at, d, staff: num(e, 'staff', 1), part: pi, midi: Math.round(STEP_PC[p.querySelector('step').textContent.trim()] + num(p, 'alter') + 12 * (num(p, 'octave') + 1)) + transpose, tied: ties.includes('stop'), finger: e.querySelector('fingering')?.textContent.trim() || '' });
+          notes.push({ m: mi, off: at, d, staff: num(e, 'staff', 1), part: pi, midi: Math.round(STEP_PC[p.querySelector('step').textContent.trim()] + num(p, 'alter') + 12 * (num(p, 'octave') + 1)) + transpose, name: transpose % 12 ? '' : p.querySelector('step').textContent.trim() + (ACC[num(p, 'alter')] ?? ''), tied: ties.includes('stop'), finger: e.querySelector('fingering')?.textContent.trim() || '' });
         }
       }
       words.forEach(w => { const n = notes.find(n => n.m === mi && n.part === pi && n.staff === w.staff && Math.abs(n.off - w.off) < 0.01); if (n) n.word = w.w; });
@@ -270,7 +270,7 @@ export function readXML(xml, opts = {}) {
       const at = b.t + n.off;
       if (n.tied) { const p = out.findLast(o => o.midi === n.midi && Math.abs(o.t + o.d - at) < 0.02); if (p) { p.d += n.d; return; } }
       const dup = out.findLast(o => o.midi === n.midi && Math.abs(o.t - at) < 0.01); if (dup) { dup.d = Math.max(dup.d, n.d); return; }
-      out.push({ t: at, d: n.d, midi: n.midi, finger: n.finger, word: n.word });
+      out.push({ t: at, d: n.d, midi: n.midi, name: n.name, finger: n.finger, word: n.word });
     }));
     return out;
   };

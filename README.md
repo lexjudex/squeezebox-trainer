@@ -25,4 +25,6 @@ Repeats and first and second endings are followed. D.C., D.S. and coda jumps are
 
 ## Credits
 
+The built-in songs are traditional or public domain melodies, arranged for this app. Greensleeves follows the CC0 accordion edition by Ralf Axel Gehlert at the [Mutopia Project](https://www.mutopiaproject.org).
+
 Gymnopédie No. 1 (Erik Satie, 1888) is arranged for accordion from the [Mutopia Project](https://www.mutopiaproject.org) edition typeset by Evin Robertson, released as CC0.

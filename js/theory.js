@@ -19,7 +19,7 @@ export function spell(midi, key = 0) {
   const step = FIFTH_STEPS[mod(f + 1, 7)], alter = Math.floor((f + 1) / 7);
   return { step, alter, octave: Math.round((midi - STEP_PC[step] - alter) / 12) - 1 };
 }
-const ACC = { '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' };
+export const ACC = { '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' };
 export function fifthsName(f) { return FIFTH_STEPS[mod(f + 1, 7)] + ACC[Math.floor((f + 1) / 7)].replace('𝄫', '♭♭'); }
 export function noteName(midi, key = 0) { const s = spell(midi, key); return s.step + ACC[s.alter]; }
 

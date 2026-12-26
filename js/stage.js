@@ -63,6 +63,8 @@ class Board {
     while (count() < 15) { if (hi < KEY_HIGH) { hi++; if (isBlack(hi)) hi++; } if (count() < 15 && lo > KEY_LOW) { lo--; if (isBlack(lo)) lo--; } }
     const n = count(), k = this.w / n, D = this.depth; this.k = k; this.pos = new Map(); let i = 0;
     for (let m = lo; m <= hi; m++) { if (isBlack(m)) this.pos.set(m, { x: -this.w / 2 + i * k, w: k * 0.6, b: true }); else { this.pos.set(m, { x: -this.w / 2 + (i + 0.5) * k, w: k, b: false }); i++; } }
+    // Worn, looking down the keyboard, the high notes are the far end: draw them at the top
+    if (this.worn !== S.flip) for (const p of this.pos.values()) p.x = -p.x;
     const px = 1600 / this.w, flip = this.worn, bh = 0.62; this.bh = bh;
     const t = tex(1600, Math.round(D * px), (c, w, h) => {
       for (const [m, p] of this.pos) if (!p.b) {
@@ -115,7 +117,7 @@ class Board {
       if (y1 > y0) {
         const p = this.notes.next(); p.set(sp[0], (y0 + y1) / 2, w, y1 - y0, 0.002); p.material.uniforms.c.value.set(color); p.material.uniforms.r.value = 0.009; p.material.uniforms.o.value = on ? 1 : 0.94;
         if ((S.names || n.finger) && !on) {
-          const s = S.names ? (this.hand === 'left' ? buttonName(n.col, n.row) : noteName(n.midi, song.key)) + (n.finger ? ` ${n.finger}` : '') : n.finger;
+          const s = S.names ? (this.hand === 'left' ? buttonName(n.col, n.row) : n.name || noteName(n.midi, song.key)) + (n.finger ? ` ${n.finger}` : '') : n.finger;
           const t = labelTex(s, this.hand === 'left' && n.row === 0, color === COLOR.black ? '#ffffff' : INK), h = Math.min(0.036, ((this.worn ? Math.max(0.03, y1 - y0) : w * 0.94) / t.userData.a), Math.max(0.02, y1 - y0));
           if (y0 + h < len) { const m = this.text.next(); if (m.material.map !== t) { m.material.map = t; m.material.needsUpdate = true; } m.scale.set(h * t.userData.a, h, 1); m.position.set(sp[0], y0 + (this.worn ? h * t.userData.a / 2 + 0.004 : h / 2), 0.005); }
         }
@@ -150,13 +152,13 @@ let ctl = {}, songBtns = [];
 function buildUI() {
   uiG = new THREE.Group(); root.add(uiG); uiG.visible = false;
   const mk = (list, x, y, yaw, w) => { const g = new THREE.Group(); g.position.set(x, y, -0.95); g.rotation.y = yaw; uiG.add(g); let yy = 0; for (const row of list) { const h = row.h || 0.075, cw = (w - 0.01 * (row.b.length - 1)) / row.b.length; row.b.forEach((id, i) => { const b = new Btn(cw, h, id); b.m.position.set(-w / 2 + cw / 2 + i * (cw + 0.01), yy, 0); g.add(b.m); rays.push(b.m); (id.startsWith('song') ? songBtns : ctl)[id.startsWith('song') ? +id.slice(4) : id] = b; }); yy -= h + 0.01; } };
-  mk([{ b: ['play', 'restart'], h: 0.1 }, { b: ['lineBack', 'lineNext'] }, { b: ['loop', 'hands'] }, { b: ['slower', 'speed', 'faster'] }, { b: ['sndR', 'sndL', 'click'] }, { b: ['names', 'worn'] }, { b: ['up', 'down', 'closer', 'farther'] }, { b: ['center', 'exit'] }], 1.02, 0.3, -0.75, 0.46);
+  mk([{ b: ['play', 'restart'], h: 0.1 }, { b: ['lineBack', 'lineNext'] }, { b: ['loop', 'hands'] }, { b: ['slower', 'speed', 'faster'] }, { b: ['sndR', 'sndL', 'click'] }, { b: ['names', 'worn', 'flip'] }, { b: ['up', 'down', 'closer', 'farther'] }, { b: ['center', 'exit'] }], 1.02, 0.3, -0.75, 0.46);
   mk([...Array(6)].map((_, i) => ({ b: ['song' + i], h: 0.085 })).concat([{ b: ['pageBack', 'pageNext'] }]), -1.02, 0.3, 0.75, 0.46);
 }
 export function refreshUI(st, songs) {
   if (!uiG) return; const d = (k, ...a) => ctl[k].draw(...a);
   d('play', st.playing ? 'Pause' : 'Play', !st.playing); d('restart', 'Start over'); d('lineBack', '‹ Line'); d('lineNext', 'Line ›'); d('loop', 'Loop line', !!st.loop); d('hands', { both: 'Both hands', right: 'Right hand', left: 'Left hand' }[st.hands]);
-  d('slower', '−'); d('speed', Math.round(st.speed * 100) + '%'); d('faster', '+'); d('sndR', 'Melody', st.sndR); d('sndL', 'Bass', st.sndL); d('click', 'Click', st.click); d('names', 'Note names', st.names); d('worn', 'As worn', st.worn);
+  d('slower', '−'); d('speed', Math.round(st.speed * 100) + '%'); d('faster', '+'); d('sndR', 'Melody', st.sndR); d('sndL', 'Bass', st.sndL); d('click', 'Click', st.click); d('names', 'Note names', st.names); d('worn', 'As worn', st.worn); d('flip', 'Flip keys', st.flip);
   d('up', 'Up'); d('down', 'Down'); d('closer', 'Near'); d('farther', 'Far'); d('center', 'Recenter'); d('exit', 'Exit');
   songBtns.forEach((b, i) => { const s = songs[st.page * 6 + i]; b.m.visible = !!s; b.song = s?.id; if (s) b.draw(s.title, s.id === st.id, s.level || 'Your songs'); });
   d('pageBack', '‹ Songs'); d('pageNext', 'Songs ›');
