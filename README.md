@@ -21,6 +21,8 @@ Press **Start in headset**.
 
       ["my-waltz.mxl", { "file": "polka.mid", "title": "Beer garden polka", "level": "Medium" }]
 
+Lyrics in a MusicXML file show under the notes, and the Lyrics button hides them. Words for the built-in songs are in `js/lyrics.js`.
+
 Repeats and first and second endings are followed. D.C., D.S. and coda jumps are not.
 
 ## Credits

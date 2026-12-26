@@ -1,7 +1,7 @@
 // Renders the score with OpenSheetMusicDisplay, then hands out one line of music at a time.
 let osmd = null, host = null, img = null, systems = [], anchors = [], width = 1200;
 
-export async function renderSheet(song, pageWidth) {
+export async function renderSheet(song, pageWidth, lyrics = true) {
   width = pageWidth;
   if (!host) { host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-99999px;top:0;pointer-events:none'; host.setAttribute('aria-hidden', 'true'); document.body.append(host); }
   host.replaceChildren(); host.style.width = width + 'px';
@@ -9,7 +9,8 @@ export async function renderSheet(song, pageWidth) {
     backend: 'svg', autoResize: false, autoBeam: true, drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false,
     drawPartNames: false, drawPartAbbreviations: false, drawCredits: false, drawMeasureNumbers: true, drawingParameters: 'compact', pageFormat: 'Endless',
   });
-  await osmd.load(song.xml);
+  osmd.EngravingRules.LyricsHeight = 2.8; // read when the score loads, so set it first
+  await osmd.load(lyrics ? song.xml : song.xml.replace(/<lyric\b[\s\S]*?<\/lyric>/g, ''));
   const keep = [song.rh, song.lh].map(id => +id?.split(':')[0]);
   osmd.Sheet.Instruments.forEach((ins, i) => { ins.Visible = keep.includes(i); });
   osmd.EngravingRules.RenderSingleHorizontalStaffline = false;

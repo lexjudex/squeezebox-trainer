@@ -6,8 +6,8 @@ import * as audio from './audio.js';
 import * as stage from './stage.js';
 
 const $ = id => document.getElementById(id);
-const st = { id: 'twinkle', playing: false, pos: 0, speed: 0.75, loop: null, hands: 'both', worn: false, flip: false, names: true, sndR: true, sndL: true, click: true, page: 0, dy: 0, dz: 0 };
-const SAVED = ['id', 'speed', 'hands', 'worn', 'flip', 'names', 'sndR', 'sndL', 'click', 'dy', 'dz'];
+const st = { id: 'twinkle', playing: false, pos: 0, speed: 0.75, loop: null, hands: 'both', worn: false, flip: false, names: true, lyrics: true, sndR: true, sndL: true, click: true, page: 0, dy: 0, dz: 0 };
+const SAVED = ['id', 'speed', 'hands', 'worn', 'flip', 'names', 'lyrics', 'sndR', 'sndL', 'click', 'dy', 'dz'];
 try { const s = JSON.parse(localStorage.getItem('squeezebox') || '{}'); for (const k of SAVED) if (k in s && typeof s[k] === typeof st[k]) st[k] = s[k]; } catch {}
 const save = () => { try { localStorage.setItem('squeezebox', JSON.stringify(Object.fromEntries(SAVED.map(k => [k, st[k]])))); } catch {} };
 
@@ -39,12 +39,13 @@ let shown = 0, sheetInfo = null;
 async function open(id) {
   const my = ++token, s = songs.find(x => x.id === id) || songs[0]; pause(); say('Loading ' + s.title + '…');
   try {
-    const xml = await xmlFor(s), next = readXML(xml, s.opts), w = width(), info = await renderSheet(next, stage.pageWidth(w)); if (my !== token) return;
+    const xml = await xmlFor(s), next = readXML(xml, s.opts), w = width(), info = await renderSheet(next, stage.pageWidth(w), st.lyrics); if (my !== token) return;
     song = next; meta = s; sheetInfo = info; shown = w; st.id = s.id; st.pos = 0; st.loop = null; startAt = 0; st.page = session ? st.page : Math.floor(songs.indexOf(s) / 6);
     stage.layout(song, w, info.maxH); size(); save(); ui(); drawList();
     song.warnings.length ? say(song.warnings.join(' '), 9000) : say('');
   } catch (e) { console.error(e); if (my === token) say(e.message || 'That song would not open.', 9000); if (!song && id !== 'twinkle') open('twinkle'); }
 }
+async function redraw() { const my = ++token, s = song, info = await renderSheet(s, stage.pageWidth(shown), st.lyrics); if (my === token) { sheetInfo = info; relayout(); } }
 const relayout = () => { if (song) { stage.layout(song, shown, sheetInfo.maxH); size(); } };
 
 /* ---- transport ---- */
@@ -92,6 +93,7 @@ const acts = {
   hands: () => { st.hands = HANDS[(HANDS.indexOf(st.hands) + 1) % 3]; relayout(); },
   slower: () => setSpeed(st.speed - 0.05), faster: () => setSpeed(st.speed + 0.05), speed: () => setSpeed(1),
   sndR: () => { st.sndR = !st.sndR; }, sndL: () => { st.sndL = !st.sndL; }, click: () => { st.click = !st.click; },
+  lyrics: () => { st.lyrics = !st.lyrics; redraw(); },
   names: () => { st.names = !st.names; relayout(); }, worn: () => { st.worn = !st.worn; relayout(); }, flip: () => { st.flip = !st.flip; relayout(); },
   up: () => { st.dy = Math.min(0.6, st.dy + 0.05); stage.place(); }, down: () => { st.dy = Math.max(-0.6, st.dy - 0.05); stage.place(); },
   closer: () => { st.dz = Math.max(-0.5, st.dz - 0.1); stage.place(); }, farther: () => { st.dz = Math.min(1, st.dz + 0.1); stage.place(); },
@@ -100,7 +102,7 @@ const acts = {
 function act(a) { audio.wake(); if (a.startsWith('song:')) return open(a.slice(5)); if (!song) return; acts[a]?.(); save(); ui(); }
 function ui() {
   $('play').textContent = st.playing ? 'Pause' : 'Play'; $('loop').setAttribute('aria-pressed', !!st.loop); $('hands').value = st.hands; $('speed').value = st.speed * 100; $('spd').textContent = Math.round(st.speed * 100) + '%';
-  for (const k of ['sndR', 'sndL', 'click', 'names', 'worn', 'flip']) $(k).setAttribute('aria-pressed', st[k]);
+  for (const k of ['sndR', 'sndL', 'click', 'names', 'lyrics', 'worn', 'flip']) $(k).setAttribute('aria-pressed', st[k]);
   if (song) $('seek').value = Math.max(0, st.pos) / song.end * 1000;
 }
 function drawList() {
@@ -114,7 +116,7 @@ function drawList() {
   const fill = (el, list, v) => { el.replaceChildren(...list.map(([k, n]) => new Option(n, k))); el.value = v; }, tr = song.tracks.map(t => [t.id, t.name]);
   fill($('rh'), tr, song.rh); fill($('lh'), [...tr, ...(song.hasChords ? [['chords', 'Bass and chords from chord symbols']] : []), ['none', 'Nothing']], song.lh);
 }
-for (const k of ['play', 'lineBack', 'lineNext', 'loop', 'sndR', 'sndL', 'click', 'names', 'worn', 'flip']) $(k).onclick = () => act(k);
+for (const k of ['play', 'lineBack', 'lineNext', 'loop', 'sndR', 'sndL', 'click', 'names', 'lyrics', 'worn', 'flip']) $(k).onclick = () => act(k);
 $('hands').onchange = e => { st.hands = e.target.value; relayout(); save(); };
 $('speed').oninput = e => { setSpeed(e.target.value / 100); save(); ui(); };
 $('seek').oninput = e => song && jump(e.target.value / 1000 * song.end);

@@ -152,13 +152,13 @@ let ctl = {}, songBtns = [];
 function buildUI() {
   uiG = new THREE.Group(); root.add(uiG); uiG.visible = false;
   const mk = (list, x, y, yaw, w) => { const g = new THREE.Group(); g.position.set(x, y, -0.95); g.rotation.y = yaw; uiG.add(g); let yy = 0; for (const row of list) { const h = row.h || 0.075, cw = (w - 0.01 * (row.b.length - 1)) / row.b.length; row.b.forEach((id, i) => { const b = new Btn(cw, h, id); b.m.position.set(-w / 2 + cw / 2 + i * (cw + 0.01), yy, 0); g.add(b.m); rays.push(b.m); (id.startsWith('song') ? songBtns : ctl)[id.startsWith('song') ? +id.slice(4) : id] = b; }); yy -= h + 0.01; } };
-  mk([{ b: ['play', 'restart'], h: 0.1 }, { b: ['lineBack', 'lineNext'] }, { b: ['loop', 'hands'] }, { b: ['slower', 'speed', 'faster'] }, { b: ['sndR', 'sndL', 'click'] }, { b: ['names', 'worn', 'flip'] }, { b: ['up', 'down', 'closer', 'farther'] }, { b: ['center', 'exit'] }], 1.02, 0.3, -0.75, 0.46);
+  mk([{ b: ['play', 'restart'], h: 0.1 }, { b: ['lineBack', 'lineNext'] }, { b: ['loop', 'hands'] }, { b: ['slower', 'speed', 'faster'] }, { b: ['sndR', 'sndL', 'click'] }, { b: ['names', 'lyrics'] }, { b: ['worn', 'flip'] }, { b: ['up', 'down', 'closer', 'farther'] }, { b: ['center', 'exit'] }], 1.02, 0.36, -0.75, 0.46);
   mk([...Array(6)].map((_, i) => ({ b: ['song' + i], h: 0.085 })).concat([{ b: ['pageBack', 'pageNext'] }]), -1.02, 0.3, 0.75, 0.46);
 }
 export function refreshUI(st, songs) {
   if (!uiG) return; const d = (k, ...a) => ctl[k].draw(...a);
   d('play', st.playing ? 'Pause' : 'Play', !st.playing); d('restart', 'Start over'); d('lineBack', '‹ Line'); d('lineNext', 'Line ›'); d('loop', 'Loop line', !!st.loop); d('hands', { both: 'Both hands', right: 'Right hand', left: 'Left hand' }[st.hands]);
-  d('slower', '−'); d('speed', Math.round(st.speed * 100) + '%'); d('faster', '+'); d('sndR', 'Melody', st.sndR); d('sndL', 'Bass', st.sndL); d('click', 'Click', st.click); d('names', 'Note names', st.names); d('worn', 'As worn', st.worn); d('flip', 'Flip keys', st.flip);
+  d('slower', '−'); d('speed', Math.round(st.speed * 100) + '%'); d('faster', '+'); d('sndR', 'Melody', st.sndR); d('sndL', 'Bass', st.sndL); d('click', 'Click', st.click); d('names', 'Note names', st.names); d('lyrics', 'Lyrics', st.lyrics); d('worn', 'As worn', st.worn); d('flip', 'Flip keys', st.flip);
   d('up', 'Up'); d('down', 'Down'); d('closer', 'Near'); d('farther', 'Far'); d('center', 'Recenter'); d('exit', 'Exit');
   songBtns.forEach((b, i) => { const s = songs[st.page * 6 + i]; b.m.visible = !!s; b.song = s?.id; if (s) b.draw(s.title, s.id === st.id, s.level || 'Your songs'); });
   d('pageBack', '‹ Songs'); d('pageNext', 'Songs ›');
@@ -192,7 +192,7 @@ const dispose = g => { g.traverse(o => { if (o.material) { if (o.material.map &&
 
 export function layout(s, w, maxLine) {
   song = s; W = w; dispose(sheetG); dispose(boardsG); left = right = null;
-  const pageW = pageWidth(w), sh = Math.min(0.34 * (w / 1.5) + 0.06, maxLine / pageW * w * 1.02), px = 2048;
+  const pageW = pageWidth(w), sh = Math.min(0.45 * (w / 1.5) + 0.06, maxLine / pageW * w * 1.02), px = 2048;
   slots = [0, 1].map(i => {
     const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * sh / w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: t })); m.scale.set(w, sh, 1); m.position.y = (i ? 0 : sh + 0.012) + sh / 2; sheetG.add(m); return { c, t, m, line: -1, sh };

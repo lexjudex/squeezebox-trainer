@@ -1,6 +1,7 @@
 // Everything becomes MusicXML, and everything played is read back from MusicXML:
 // that way the sheet music and the falling notes can never disagree.
 import { STEP_PC, ACC, spell, toButtons, oompah, buttonNotes, KEY_LOW, KEY_HIGH, mod } from './theory.js';
+import { LYRICS } from './lyrics.js';
 
 const Q = 12; // ticks per quarter note when writing
 const TYPES = { 48: ['whole'], 36: ['half', 1], 24: ['half'], 18: ['quarter', 1], 12: ['quarter'], 9: ['eighth', 1], 6: ['eighth'], 3: ['16th'], 8: ['quarter', 0, 1], 4: ['eighth', 0, 1] };
@@ -57,7 +58,9 @@ export function writeXML(s) {
               if (tr) x += '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>';
               x += `<staff>${si + 1}</staff>`;
               const nt = (stop ? '<tied type="stop"/>' : '') + (start ? '<tied type="start"/>' : '') + (!ni && st ? '<tuplet type="start" number="1"/>' : '') + (!ni && en ? '<tuplet type="stop" number="1"/>' : '');
-              x += (nt ? `<notations>${nt}</notations>` : '') + '</note>';
+              x += (nt ? `<notations>${nt}</notations>` : '');
+              if (e?.lyric && !ni && !stop) x += `<lyric number="1"><syllabic>${e.lyric[1]}</syllabic><text>${esc(e.lyric[0])}</text></lyric>`;
+              x += '</note>';
             });
           }
         };
@@ -79,6 +82,12 @@ export function writeXML(s) {
 /* ---------- starter songs (short text notation) ---------- */
 
 const parseChord = c => { const m = /^([A-G])([#b]?)(m|7|d)?$/.exec(c); return { pc: mod(STEP_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0), 12), type: { m: 'min', 7: 7, d: 'dim' }[m[3]] || 'maj' }; };
+function addLyrics(ev, text, title) {
+  const w = text.trim().split(/\s+/), stop = w.indexOf('*'), words = stop < 0 ? w : w.slice(0, stop);
+  if (stop < 0 ? words.length !== ev.length : words.length > ev.length) throw Error(`${title}: ${words.length} syllables for ${ev.length} notes`);
+  let open = false;
+  words.forEach((s, i) => { if (s === '_') return; const more = s.endsWith('-'); ev[i].lyric = [more ? s.slice(0, -1) : s, more ? (open ? 'middle' : 'begin') : open ? 'end' : 'single']; open = more; });
+}
 export function starterXML(s) {
   const bars = [], ev = [], chords = []; let t = 0;
   const cb = s.chords.split('|').map(b => b.trim());
@@ -101,6 +110,7 @@ export function starterXML(s) {
     if (cb[i] !== '-') for (const c of cb[i].split(/\s+/)) { const [n, d] = c.split(':'); chords.push({ t: ct / Q, ...parseChord(n) }); ct += (d ? +d * Q : len); }
   });
   if (cb.length !== bars.length) throw Error(`${s.title}: ${cb.length} chord bars for ${bars.length}`);
+  if (LYRICS[s.id]) addLyrics(ev, LYRICS[s.id], s.title);
   const presses = oompah(bars.map(b => ({ t: b.t / Q, len: b.len / Q, beat: b.type === 8 ? 1.5 : 1, beats: b.type === 8 ? b.beats / 3 : b.beats, pickup: b.pickup })), chords, s.key);
   let prev = '';
   const left = presses.map(p => {
