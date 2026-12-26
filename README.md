@@ -1,1 +1,24 @@
-# squeezebox-trainer
+# Squeezebox trainer
+
+A mixed reality practice app for 120-bass piano accordion. Plain HTML and JavaScript, no build step.
+
+## Put it on your Quest
+
+Mixed reality needs HTTPS or localhost, so pick one:
+
+- **GitHub Pages or any web host:** upload this whole folder, then open its https:// address in the Quest browser.
+- **USB cable (developer mode):** run these in this folder, then open http://localhost:8080 in the Quest browser.
+
+      python3 -m http.server 8080
+      adb reverse tcp:8080 tcp:8080
+
+Press **Start in headset**.
+
+## Add songs
+
+- Use **Add MusicXML or MIDI** on the page. Songs stay in that browser.
+- Or put .musicxml, .xml, .mxl or .mid files in `songs/` and list them in `songs/songs.json`:
+
+      ["my-waltz.mxl", { "file": "polka.mid", "title": "Beer garden polka" }]
+
+Repeats and first and second endings are followed. D.C., D.S. and coda jumps are not.
