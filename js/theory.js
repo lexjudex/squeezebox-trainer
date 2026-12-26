@@ -59,10 +59,13 @@ function matchChord(notes, near) {
 export function toButtons(groups, key = 0) {
   let near = C_COL + Math.max(-6, Math.min(6, key));
   const out = [], marked = new Map();
+  let held = null; // a repeated bass note stays on the same button while the chords are in reach
   const single = (t, d, midi) => {
     const pc = mod(midi, 12), f = columnFor(pc, near), c = columnFor(pc - 4, near);
-    if (Math.abs(c - near) + 0.6 < Math.abs(f - near)) out.push({ t, d, col: c, row: 0 });
+    if (held?.pc === pc && Math.abs(held.col - near) <= 3) out.push({ t, d, col: held.col, row: held.row });
+    else if (Math.abs(c - near) + 0.6 < Math.abs(f - near)) out.push({ t, d, col: c, row: 0 });
     else out.push({ t, d, col: f, row: 1 });
+    held = { pc, col: out.at(-1).col, row: out.at(-1).row };
   };
   const chord = (t, d, notes) => {
     const m = matchChord(notes, near); near = m.col;

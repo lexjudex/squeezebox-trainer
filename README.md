@@ -19,6 +19,10 @@ Press **Start in headset**.
 - Use **Add MusicXML or MIDI** on the page. Songs stay in that browser.
 - Or put .musicxml, .xml, .mxl or .mid files in `songs/` and list them in `songs/songs.json`:
 
-      ["my-waltz.mxl", { "file": "polka.mid", "title": "Beer garden polka" }]
+      ["my-waltz.mxl", { "file": "polka.mid", "title": "Beer garden polka", "level": "Medium" }]
 
 Repeats and first and second endings are followed. D.C., D.S. and coda jumps are not.
+
+## Credits
+
+Gymnopédie No. 1 (Erik Satie, 1888) is arranged for accordion from the [Mutopia Project](https://www.mutopiaproject.org) edition typeset by Evin Robertson, released as CC0.

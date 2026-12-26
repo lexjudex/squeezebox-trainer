@@ -21,7 +21,7 @@ async function loadLibrary() {
   // Drop scores in songs/ and list them in songs/songs.json to have them on every device
   try {
     const r = await fetch('songs/songs.json');
-    if (r.ok) for (const e of await r.json()) { const file = typeof e === 'string' ? e : e.file; songs.push({ id: 'f:' + file, title: e.title || file.replace(/\.[^.]+$/, ''), file, level: 'My songs folder' }); }
+    if (r.ok) for (const e of await r.json()) { const file = typeof e === 'string' ? e : e.file; songs.push({ id: 'f:' + file, title: e.title || file.replace(/\.[^.]+$/, ''), file, level: e.level || 'My songs folder' }); }
   } catch {}
   for (const s of (await store('readonly', o => o.getAll())) || []) songs.push({ ...s, own: true, level: 'Added on this device' });
 }

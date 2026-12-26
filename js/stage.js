@@ -37,10 +37,10 @@ class Pool {
   end() { for (let i = this.n; i < this.items.length; i++) this.items[i].visible = false; }
 }
 const labels = new Map();
-function labelTex(text, under) {
-  const k = text + (under ? '_' : ''); if (labels.has(k)) return labels.get(k);
+function labelTex(text, under, ink = INK) {
+  const k = text + (under ? '_' : '') + ink; if (labels.has(k)) return labels.get(k);
   const c = document.createElement('canvas').getContext('2d'); c.font = `700 72px ${FONT}`; const w = Math.ceil(c.measureText(text).width) + 20;
-  const t = tex(w, 96, x => { x.font = `700 72px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = INK; x.fillText(text, w / 2, 50); if (under) x.fillRect(12, 84, w - 24, 7); });
+  const t = tex(w, 96, x => { x.font = `700 72px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = ink; x.fillText(text, w / 2, 50); if (under) x.fillRect(12, 84, w - 24, 7); });
   t.userData.a = w / 96; labels.set(k, t); return t;
 }
 
@@ -116,7 +116,7 @@ class Board {
         const p = this.notes.next(); p.set(sp[0], (y0 + y1) / 2, w, y1 - y0, 0.002); p.material.uniforms.c.value.set(color); p.material.uniforms.r.value = 0.009; p.material.uniforms.o.value = on ? 1 : 0.94;
         if ((S.names || n.finger) && !on) {
           const s = S.names ? (this.hand === 'left' ? buttonName(n.col, n.row) : noteName(n.midi, song.key)) + (n.finger ? ` ${n.finger}` : '') : n.finger;
-          const t = labelTex(s, this.hand === 'left' && n.row === 0), h = Math.min(0.036, ((this.worn ? Math.max(0.03, y1 - y0) : w * 0.94) / t.userData.a), Math.max(0.02, y1 - y0));
+          const t = labelTex(s, this.hand === 'left' && n.row === 0, color === COLOR.black ? '#ffffff' : INK), h = Math.min(0.036, ((this.worn ? Math.max(0.03, y1 - y0) : w * 0.94) / t.userData.a), Math.max(0.02, y1 - y0));
           if (y0 + h < len) { const m = this.text.next(); if (m.material.map !== t) { m.material.map = t; m.material.needsUpdate = true; } m.scale.set(h * t.userData.a, h, 1); m.position.set(sp[0], y0 + (this.worn ? h * t.userData.a / 2 + 0.004 : h / 2), 0.005); }
         }
       }
@@ -230,9 +230,12 @@ export function update(now, from, to) {
   put(slots[a], ln); put(slots[1 - a], nx); slots[a].m.material.color.set('#fff'); slots[1 - a].m.material.color.set('#c9bfc1'); slots[1 - a].m.visible = nx >= 0;
   const k = W / pageWidth(W), x = xAt(b.src, t - b.t, b.len) * k - W / 2, m = slots[a].m; cursor.set(x + 0.008, m.position.y, 0.026, slots[a].sh * 0.96, 0.002);
 }
-export function flat(w, h) {
-  renderer.setSize(w, h, false); camera.aspect = w / h; const tall = S.worn ? 1.42 : 1.62;
-  const vf = 2 * Math.atan(Math.max(tall / 2, (W * 1.05) / 2 / camera.aspect) / 1.75); camera.fov = vf * 180 / Math.PI; camera.position.set(0, S.worn ? 0.06 : 0.12, 0.5); camera.lookAt(0, S.worn ? 0.02 : -0.27, -1.25); camera.updateProjectionMatrix();
+export function flat(w, h) { // frame everything from the top of the sheet music to the bottom of the keys
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  const sh = slots[0]?.sh || 0.35, eye = S.worn ? 0.06 : 0.12, top = sheetG.position.y + 2 * sh + 0.05, low = S.worn ? boardsG.position.y - Math.min(0.62, W * 0.5) / 2 - 0.05 : -0.82;
+  const up = Math.atan((top - eye) / 1.82), down = Math.atan((low - eye) / (S.worn ? 1.75 : 1.27));
+  const wide = 2 * Math.atan(W * 0.53 / (S.worn ? 1.75 : 1.3) / camera.aspect);
+  camera.fov = Math.max(up - down, wide) * 180 / Math.PI; camera.position.set(0, eye, 0.5); camera.rotation.set((up + down) / 2, 0, 0); camera.updateProjectionMatrix();
 }
 export function setXR(on) { uiG.visible = on; if (!on) { home.set(0, 0, 0); root.rotation.set(0, 0, 0); } const y = S.dy, z = S.dz; if (!on) { root.position.set(0, 0, 0); } else { S.dy = y; S.dz = z; place(); } }
 export const render = () => renderer.render(scene, camera);
