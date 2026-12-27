@@ -1,11 +1,11 @@
 // The 3D scene: sheet music above, note lanes below, and floating controls in the headset.
 import * as THREE from 'three';
 import { KEY_LOW, KEY_HIGH, isBlack, noteName, buttonName, ROW, COLS } from './theory.js';
-import { drawLine, lineOf, xAt } from './sheet.js';
+import { drawLines, groupLines, lineBox, lineOf, xAt } from './sheet.js';
 
 export const COLOR = { white: '#38c6f4', black: '#1b74d8', bass: '#ffcf33', chord: '#ff6f91' };
 const INK = '#14080b', LOOK = 6; // beats visible ahead
-let renderer, scene, camera, root, sheetG, boardsG, left, right, W = 1.5, S = null, song = null, cursor, slots = [], uiG, onAct = () => {};
+let renderer, scene, camera, root, sheetG, boardsG, left, right, W = 1.5, S = null, song = null, cursor, slots = [], groups = [], groupOf = [], full = null, uiG, onAct = () => {};
 const rays = []; let hovered = null;
 
 /* ---- helpers ---- */
@@ -152,13 +152,14 @@ let ctl = {}, songBtns = [];
 function buildUI() {
   uiG = new THREE.Group(); root.add(uiG); uiG.visible = false;
   const mk = (list, x, y, yaw, w) => { const g = new THREE.Group(); g.position.set(x, y, -0.95); g.rotation.y = yaw; uiG.add(g); let yy = 0; for (const row of list) { const h = row.h || 0.075, cw = (w - 0.01 * (row.b.length - 1)) / row.b.length; row.b.forEach((id, i) => { const b = new Btn(cw, h, id); b.m.position.set(-w / 2 + cw / 2 + i * (cw + 0.01), yy, 0); g.add(b.m); rays.push(b.m); (id.startsWith('song') ? songBtns : ctl)[id.startsWith('song') ? +id.slice(4) : id] = b; }); yy -= h + 0.01; } };
-  mk([{ b: ['play', 'restart'], h: 0.1 }, { b: ['lineBack', 'lineNext'] }, { b: ['loop', 'hands'] }, { b: ['slower', 'speed', 'faster'] }, { b: ['sndR', 'sndL', 'click'] }, { b: ['names', 'lyrics'] }, { b: ['worn', 'flip'] }, { b: ['up', 'down', 'closer', 'farther'] }, { b: ['center', 'exit'] }], 1.02, 0.36, -0.75, 0.46);
+  mk([{ b: ['play', 'restart'], h: 0.1 }, { b: ['lineBack', 'lineNext'] }, { b: ['loop', 'hands'] }, { b: ['slower', 'speed', 'faster'] }, { b: ['sndR', 'sndL', 'click'] }, { b: ['full', 'lyrics'] }, { b: ['names', 'worn', 'flip'] }, { b: ['up', 'down', 'closer', 'farther'] }, { b: ['center', 'exit'] }], 1.02, 0.36, -0.75, 0.46);
   mk([...Array(6)].map((_, i) => ({ b: ['song' + i], h: 0.085 })).concat([{ b: ['pageBack', 'pageNext'] }]), -1.02, 0.3, 0.75, 0.46);
 }
 export function refreshUI(st, songs) {
   if (!uiG) return; const d = (k, ...a) => ctl[k].draw(...a);
   d('play', st.playing ? 'Pause' : 'Play', !st.playing); d('restart', 'Start over'); d('lineBack', '‹ Line'); d('lineNext', 'Line ›'); d('loop', 'Loop line', !!st.loop); d('hands', { both: 'Both hands', right: 'Right hand', left: 'Left hand' }[st.hands]);
-  d('slower', '−'); d('speed', Math.round(st.speed * 100) + '%'); d('faster', '+'); d('sndR', 'Melody', st.sndR); d('sndL', 'Bass', st.sndL); d('click', 'Click', st.click); d('names', 'Note names', st.names); d('lyrics', 'Lyrics', st.lyrics); d('worn', 'As worn', st.worn); d('flip', 'Flip keys', st.flip);
+  d('slower', '−'); d('speed', Math.round(st.speed * 100) + '%'); d('faster', '+'); d('sndR', 'Melody', st.sndR); d('sndL', 'Bass', st.sndL); d('click', 'Click', st.click); d('names', 'Note names', st.names); d('full', 'Full sheet', st.full); d('lyrics', 'Lyrics', st.lyrics); d('worn', 'As worn', st.worn); d('flip', 'Flip keys', st.flip);
+  for (const k of ['hands', 'names', 'worn', 'flip']) ctl[k].m.visible = !st.full; // these only change the falling notes
   d('up', 'Up'); d('down', 'Down'); d('closer', 'Near'); d('farther', 'Far'); d('center', 'Recenter'); d('exit', 'Exit');
   songBtns.forEach((b, i) => { const s = songs[st.page * 6 + i]; b.m.visible = !!s; b.song = s?.id; if (s) b.draw(s.title, s.id === st.id, s.level || 'Your songs'); });
   d('pageBack', '‹ Songs'); d('pageNext', 'Songs ›');
@@ -190,14 +191,19 @@ export function pointers(playing) {
 }
 const dispose = g => { g.traverse(o => { if (o.material) { if (o.material.map && ![...labels.values()].includes(o.material.map)) o.material.map.dispose(); o.material.dispose(); } }); g.clear(); };
 
-export function layout(s, w, maxLine) {
-  song = s; W = w; dispose(sheetG); dispose(boardsG); left = right = null;
-  const pageW = pageWidth(w), sh = Math.min(0.45 * (w / 1.5) + 0.06, maxLine / pageW * w * 1.02), px = 2048;
-  slots = [0, 1].map(i => {
+/** sheet: what renderSheet gave. On a full sheet it also has aspect (width / height) and whole (it all fits at once). */
+export function layout(s, w, sheet) {
+  full = sheet.aspect ? sheet : null; song = s; W = w; dispose(sheetG); dispose(boardsG); left = right = null;
+  const px = full ? 2800 : 2048, gap = 0.012, H = full && w / full.aspect;
+  const sh = full ? (full.whole ? H : (H - gap) / 2) : Math.min(0.45 * (w / 1.5) + 0.06, sheet.maxH / sheet.width * w * 1.02);
+  groups = full ? (full.whole ? [[0, sheet.systems.length]] : groupLines(sh / w * sheet.width)) : sheet.systems.map((_, i) => [i, i + 1]);
+  groupOf = groups.flatMap(([a, b], i) => Array(b - a).fill(i));
+  slots = (full?.whole ? [1] : [0, 1]).map(i => {
     const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * sh / w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: t })); m.scale.set(w, sh, 1); m.position.y = (i ? 0 : sh + 0.012) + sh / 2; sheetG.add(m); return { c, t, m, line: -1, sh };
+    const m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map: t })); m.scale.set(w, sh, 1); m.position.y = (i ? 0 : sh + gap) + sh / 2; sheetG.add(m); return { c, t, m, group: -1, at: null, sh };
   });
   cursor = pill('#ffcf33', 0.5); cursor.renderOrder = 3; sheetG.add(cursor); cursor.visible = false;
+  if (full) { sheetG.position.set(0, -0.04 - H / 2, -1.3); sheetG.rotation.x = 0; place(); return; }
   const useL = S.hands !== 'right' && s.left.length, useR = S.hands !== 'left' || !s.left.length;
   if (S.worn) {
     const pitch = Math.min(0.62, w * 0.5), len = (useL && useR ? w / 2 : w * 0.8) - 0.22;
@@ -222,18 +228,26 @@ export function recenter() { const c = renderer.xr.getCamera(); c.getWorldPositi
 export function barAt(t) { let lo = 0, hi = song.bars.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (song.bars[m].t <= t + 1e-6) lo = m; else hi = m - 1; } return lo; }
 export function update(now, from, to) {
   if (!song) return; left?.update(now, from, to); right?.update(now, from, to);
-  const t = Math.min(Math.max(now, from), song.end - 0.001), bi = barAt(t), b = song.bars[bi], ln = lineOf(b.src);
-  // Two lines on show. The one you are not reading turns to the next line, like a page turn that never interrupts.
-  let nx = -1; for (let i = bi; i < song.bars.length && song.bars[i].t < to - 1e-6; i++) { const l = lineOf(song.bars[i].src); if (l !== ln) { nx = l; break; } }
-  if (nx < 0) nx = to < song.end || from > 0 ? lineOf(song.bars[barAt(from)].src) : ln - 1;
+  const t = Math.min(Math.max(now, from), song.end - 0.001), bi = barAt(t), b = song.bars[bi], group = x => groupOf[lineOf(x.src)] ?? 0, ln = group(b);
+  // Two lines (or two halves of a long full sheet) on show. The one you are not reading turns to the next line, like a page turn that never interrupts.
+  let nx = -1; for (let i = bi; i < song.bars.length && song.bars[i].t < to - 1e-6; i++) { const l = group(song.bars[i]); if (l !== ln) { nx = l; break; } }
+  if (nx < 0) nx = to < song.end || from > 0 ? group(song.bars[barAt(from)]) : ln - 1;
   if (nx === ln) nx = -1;
-  let a = slots.findIndex(s => s.line === ln); if (a < 0) a = nx >= 0 && slots[0].line === nx ? 1 : 0;
-  const put = (s, l) => { if (s.line !== l) { s.line = l; drawLine(s.c, l); s.t.needsUpdate = true; } };
-  put(slots[a], ln); put(slots[1 - a], nx); slots[a].m.material.color.set('#fff'); slots[1 - a].m.material.color.set('#c9bfc1'); slots[1 - a].m.visible = nx >= 0;
-  const k = W / pageWidth(W), x = xAt(b.src, t - b.t, b.len) * k - W / 2, m = slots[a].m; cursor.set(x + 0.008, m.position.y, 0.026, slots[a].sh * 0.96, 0.002);
+  let a = slots.findIndex(s => s.group === ln); if (a < 0) a = nx >= 0 && slots[0].group === nx ? 1 : 0; if (!slots[a]) a = 0;
+  const put = (s, g) => { if (s.group !== g) { s.group = g; s.at = drawLines(s.c, groups[g]); s.t.needsUpdate = true; } };
+  const now1 = slots[a], other = slots[1 - a]; put(now1, ln); now1.m.material.color.set('#fff');
+  if (other) { put(other, nx); other.m.material.color.set(full ? '#ddd5d7' : '#c9bfc1'); other.m.visible = nx >= 0; }
+  const { at, m, c, sh } = now1, box = lineBox(lineOf(b.src)); cursor.visible = !!at && !!box; if (!cursor.visible) return;
+  const u = W / c.width, x = (xAt(b.src, t - b.t, b.len) * at.k + at.dx) * u - W / 2, zoom = full ? at.k * u * 760 : 1; // highlight keeps its size next to the notes
+  const y = full ? sh / 2 - ((box.top + box.h / 2) * at.k + at.dy) * u : 0;
+  cursor.set(x + 0.008 * zoom, m.position.y + y, 0.026 * zoom, full ? box.h * at.k * u * 0.98 : sh * 0.96, 0.002);
 }
 export function flat(w, h) { // frame everything from the top of the sheet music to the bottom of the keys
   renderer.setSize(w, h, false); camera.aspect = w / h;
+  if (full) { // straight on, with the page filling the view
+    const H = W / full.aspect, d = 1.8, tall = Math.max(H, W / camera.aspect) * 1.03;
+    camera.fov = 2 * Math.atan(tall / 2 / d) * 180 / Math.PI; camera.position.set(0, sheetG.position.y + H / 2, 0.5); camera.rotation.set(0, 0, 0); camera.updateProjectionMatrix(); return;
+  }
   const sh = slots[0]?.sh || 0.35, eye = S.worn ? 0.06 : 0.12, top = sheetG.position.y + 2 * sh + 0.05, low = S.worn ? boardsG.position.y - Math.min(0.62, W * 0.5) / 2 - 0.05 : -0.82;
   const up = Math.atan((top - eye) / 1.82), down = Math.atan((low - eye) / (S.worn ? 1.75 : 1.27));
   const wide = 2 * Math.atan(W * 0.53 / (S.worn ? 1.75 : 1.3) / camera.aspect);

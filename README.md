@@ -14,6 +14,10 @@ Mixed reality needs HTTPS or localhost, so pick one:
 
 Press **Start in headset**.
 
+## Learn to read
+
+**Full sheet** hides the falling notes and shows the sheet music alone, the whole song at once if it fits. On longer songs the half you have finished turns to the music that comes next.
+
 ## Add songs
 
 - Use **Add MusicXML or MIDI** on the page. Songs stay in that browser.

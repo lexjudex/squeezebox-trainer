@@ -1,13 +1,13 @@
 import { STARTERS } from './songs.js';
 import { starterXML, readXML, fileToXML } from './score.js';
-import { renderSheet, lineOf } from './sheet.js';
+import { renderSheet, useSheet, lineOf } from './sheet.js';
 import { buttonNotes } from './theory.js';
 import * as audio from './audio.js';
 import * as stage from './stage.js';
 
 const $ = id => document.getElementById(id);
-const st = { id: 'twinkle', playing: false, pos: 0, speed: 0.75, loop: null, hands: 'both', worn: false, flip: false, names: true, lyrics: true, sndR: true, sndL: true, click: true, page: 0, dy: 0, dz: 0 };
-const SAVED = ['id', 'speed', 'hands', 'worn', 'flip', 'names', 'lyrics', 'sndR', 'sndL', 'click', 'dy', 'dz'];
+const st = { id: 'twinkle', playing: false, pos: 0, speed: 0.75, loop: null, hands: 'both', worn: false, flip: false, names: true, lyrics: true, full: false, sndR: true, sndL: true, click: true, page: 0, dy: 0, dz: 0 };
+const SAVED = ['id', 'speed', 'hands', 'worn', 'flip', 'names', 'lyrics', 'full', 'sndR', 'sndL', 'click', 'dy', 'dz'];
 try { const s = JSON.parse(localStorage.getItem('squeezebox') || '{}'); for (const k of SAVED) if (k in s && typeof s[k] === typeof st[k]) st[k] = s[k]; } catch {}
 const save = () => { try { localStorage.setItem('squeezebox', JSON.stringify(Object.fromEntries(SAVED.map(k => [k, st[k]])))); } catch {} };
 
@@ -34,19 +34,35 @@ async function xmlFor(s) {
 }
 const say = (t, ms = 0) => { $('msg').textContent = t; clearTimeout(say.t); if (ms) say.t = setTimeout(() => { $('msg').textContent = ''; }, ms); };
 const width = () => (session || innerWidth > 820 ? 1.5 : 0.9);
-let shown = 0, sheetInfo = null;
+let shown = 0, sheetInfo = null, drawing = Promise.resolve();
+const aspect = () => { if (session) return 1.3; const r = $('stage').getBoundingClientRect(); return r.width / r.height || 1.5; };
+// One at a time: the engraver shares a single hidden page
+const sheetFor = (s, w, my) => (drawing = drawing.catch(() => {}).then(() => (my === token ? engrave(s, w, my) : null)));
+async function engrave(s, w, my) {
+  const base = stage.pageWidth(w), at = f => renderSheet(s, Math.round(base * f), st.lyrics); let r = await at(1);
+  if (!st.full) return r;
+  // Full sheet: shrink the notes until the whole song fits, but never too small to read
+  const a = aspect(), fits = () => r.total <= r.width / a * 0.98, f = Math.sqrt(r.total * a / base), max = w < 1 ? 1.3 : 1.7;
+  if (!fits()) {
+    for (const k of [1.03, 1.12]) if (f * k <= max && !fits() && my === token) r = await at(f * k);
+    if (!fits() && my === token) r = await at(w < 1 ? 1.2 : 1.25);
+  }
+  return { ...r, aspect: a, whole: fits() };
+}
 
 async function open(id) {
   const my = ++token, s = songs.find(x => x.id === id) || songs[0]; pause(); say('Loading ' + s.title + '…');
   try {
-    const xml = await xmlFor(s), next = readXML(xml, s.opts), w = width(), info = await renderSheet(next, stage.pageWidth(w), st.lyrics); if (my !== token) return;
-    song = next; meta = s; sheetInfo = info; shown = w; st.id = s.id; st.pos = 0; st.loop = null; startAt = 0; st.page = session ? st.page : Math.floor(songs.indexOf(s) / 6);
-    stage.layout(song, w, info.maxH); size(); save(); ui(); drawList();
+    const xml = await xmlFor(s), next = readXML(xml, s.opts), w = width(), info = await sheetFor(next, w, my); if (my !== token) return;
+    useSheet(info); song = next; meta = s; sheetInfo = info; shown = w; st.id = s.id; st.pos = 0; st.loop = null; startAt = 0; st.page = session ? st.page : Math.floor(songs.indexOf(s) / 6);
+    stage.layout(song, w, info); size(); save(); ui(); drawList();
     song.warnings.length ? say(song.warnings.join(' '), 9000) : say('');
   } catch (e) { console.error(e); if (my === token) say(e.message || 'That song would not open.', 9000); if (!song && id !== 'twinkle') open('twinkle'); }
 }
-async function redraw() { const my = ++token, s = song, info = await renderSheet(s, stage.pageWidth(shown), st.lyrics); if (my === token) { sheetInfo = info; relayout(); } }
-const relayout = () => { if (song) { stage.layout(song, shown, sheetInfo.maxH); size(); } };
+async function redraw() { const my = ++token, s = song, info = await sheetFor(s, shown, my); if (my === token) { useSheet(info); sheetInfo = info; relayout(); } }
+// After the space around the sheet changes
+const refit = () => { if (!song) return; if (width() !== shown) open(st.id); else if (st.full && Math.abs(aspect() / (sheetInfo.aspect || 1) - 1) > 0.03) redraw(); };
+const relayout = () => { if (song) { stage.layout(song, shown, sheetInfo); size(); } };
 
 /* ---- transport ---- */
 const bpmAt = t => { let b = song.tempo[0].bpm; for (const x of song.tempo) { if (x.t > t + 1e-6) break; b = x.bpm; } return b; };
@@ -94,6 +110,7 @@ const acts = {
   slower: () => setSpeed(st.speed - 0.05), faster: () => setSpeed(st.speed + 0.05), speed: () => setSpeed(1),
   sndR: () => { st.sndR = !st.sndR; }, sndL: () => { st.sndL = !st.sndL; }, click: () => { st.click = !st.click; },
   lyrics: () => { st.lyrics = !st.lyrics; redraw(); },
+  full: () => { st.full = !st.full; redraw(); },
   names: () => { st.names = !st.names; relayout(); }, worn: () => { st.worn = !st.worn; relayout(); }, flip: () => { st.flip = !st.flip; relayout(); },
   up: () => { st.dy = Math.min(0.6, st.dy + 0.05); stage.place(); }, down: () => { st.dy = Math.max(-0.6, st.dy - 0.05); stage.place(); },
   closer: () => { st.dz = Math.max(-0.5, st.dz - 0.1); stage.place(); }, farther: () => { st.dz = Math.min(1, st.dz + 0.1); stage.place(); },
@@ -102,7 +119,8 @@ const acts = {
 function act(a) { audio.wake(); if (a.startsWith('song:')) return open(a.slice(5)); if (!song) return; acts[a]?.(); save(); ui(); }
 function ui() {
   $('play').textContent = st.playing ? 'Pause' : 'Play'; $('loop').setAttribute('aria-pressed', !!st.loop); $('hands').value = st.hands; $('speed').value = st.speed * 100; $('spd').textContent = Math.round(st.speed * 100) + '%';
-  for (const k of ['sndR', 'sndL', 'click', 'names', 'lyrics', 'worn', 'flip']) $(k).setAttribute('aria-pressed', st[k]);
+  for (const k of ['sndR', 'sndL', 'click', 'names', 'lyrics', 'full', 'worn', 'flip']) $(k).setAttribute('aria-pressed', st[k]);
+  for (const k of ['hands', 'names', 'worn', 'flip', 'key']) $(k).hidden = st.full; // these only matter with falling notes
   if (song) $('seek').value = Math.max(0, st.pos) / song.end * 1000;
 }
 function drawList() {
@@ -116,7 +134,7 @@ function drawList() {
   const fill = (el, list, v) => { el.replaceChildren(...list.map(([k, n]) => new Option(n, k))); el.value = v; }, tr = song.tracks.map(t => [t.id, t.name]);
   fill($('rh'), tr, song.rh); fill($('lh'), [...tr, ...(song.hasChords ? [['chords', 'Bass and chords from chord symbols']] : []), ['none', 'Nothing']], song.lh);
 }
-for (const k of ['play', 'lineBack', 'lineNext', 'loop', 'sndR', 'sndL', 'click', 'names', 'lyrics', 'worn', 'flip']) $(k).onclick = () => act(k);
+for (const k of ['play', 'lineBack', 'lineNext', 'loop', 'sndR', 'sndL', 'click', 'names', 'lyrics', 'full', 'worn', 'flip']) $(k).onclick = () => act(k);
 $('hands').onchange = e => { st.hands = e.target.value; relayout(); save(); };
 $('speed').oninput = e => { setSpeed(e.target.value / 100); save(); ui(); };
 $('seek').oninput = e => song && jump(e.target.value / 1000 * song.end);
@@ -138,7 +156,7 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
 /* ---- headset ---- */
 const renderer = stage.init($('cv'), st, act);
 function size() { if (session) return; const r = $('stage').getBoundingClientRect(); if (r.width) stage.flat(r.width, r.height); }
-let rz; addEventListener('resize', () => { size(); clearTimeout(rz); rz = setTimeout(() => { if (!session && song && width() !== shown) open(st.id); }, 250); });
+let rz; addEventListener('resize', () => { size(); clearTimeout(rz); rz = setTimeout(() => { if (!session) refit(); }, 250); });
 let mode = null;
 (async () => {
   const can = async m => { try { return !!(await navigator.xr?.isSessionSupported(m)); } catch { return false; } };
@@ -149,10 +167,10 @@ $('xr').onclick = async () => {
   audio.wake();
   try {
     const s = await navigator.xr.requestSession(mode, { optionalFeatures: ['hand-tracking', 'local-floor'] }); session = s; pause();
-    s.addEventListener('end', () => { session = null; pause(); stage.setXR(false); setTimeout(() => { size(); if (song && width() !== shown) open(st.id); }, 50); });
+    s.addEventListener('end', () => { session = null; pause(); stage.setXR(false); setTimeout(() => { size(); refit(); }, 50); });
     s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') pause(); });
     await renderer.xr.setSession(s); stage.setXR(true); let n = 0; const wait = () => { if (session !== s) return; ++n > 8 ? stage.recenter() : s.requestAnimationFrame(wait); }; s.requestAnimationFrame(wait);
-    if (song && width() !== shown) open(st.id);
+    refit();
   } catch (e) { session = null; stage.setXR(false); say('The headset view would not start: ' + e.message, 9000); }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden && !session) pause(); });

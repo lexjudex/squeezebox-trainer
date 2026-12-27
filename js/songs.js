@@ -106,4 +106,10 @@ export const STARTERS = [
   { id: 'chiapanecas', title: 'Las Chiapanecas (clapping waltz)', by: 'Bulmaro López Fernández', level: 'Medium', key: 0, spell: 1, time: [3, 4], bpm: 168,
     notes: 'G F | E:1.5 D#:.5 E | R G F | E:1.5 D#:.5 E | R C D | E D C~ | C D:2 | C B3:2 | R F E | D:1.5 C#:.5 D | R F E | D:1.5 C#:.5 D | R B3 C | D C B3~ | B3 E:2 | D C:2 | R G F | E:1.5 D#:.5 E | R G F | E:1.5 D#:.5 E | R C D | E D C~ | C Bb:2 | A:3 | R F G | A:1.5 G#:.5 A | R B A | G:1.5 F#:.5 G | R A G | F F E~ | E D:2 | C:3 | C C E | G E C | B3 R:2 | R:3 | B3 B3 D | F D B3 | C R:2 | R:3 | C C E | G E C | B3 R:2 | R:3 | B3 B3 D | F D B3 | C R:2 | R:3 | A:3 | A:3 | A A F | A C5:2 | G:3 | G:3 | G G E | G C5:2 | F:3 | F:3 | F F D~ | D G F | E:3 | R:3 | A:3 | A:3 | A A F | A C5:2 | G:3 | G:3 | G G E | G C5:2 | F:3 | F:3 | F F D~ | D G F | E E F | G A B | C5:3',
     chords: '- | C | C | C | C | C | G7 | G7 | G7 | G7 | G7 | G7 | G7 | G7 | G7 | C | C | C | C | C | C | C | C7 | F | F | F | F | C | C | G7 | G7 | C | C | C | G7 | G7 | G7 | G7 | C | C | C | C | G7 | G7 | G7 | G7 | C | C | F | F | F | F | C | C | C | C | G7 | G7 | G7 | G7 | C | C | F | F | F | F | C | C | C | C | G7 | G7 | G7 | G7 | C | G7 | C' },
+  { id: 'macdonald', title: 'Old MacDonald Had a Farm', by: 'Traditional', level: 'Easy', key: 1, time: [4, 4], bpm: 120,
+    notes: 'G G G D | E E D:2 | B B A A | G:3 D | G G G D | E E D:2 | B B A A | G:3 D:.5 D:.5 | G G G D:.5 D:.5 | G G G:2 | G:.5 G:.5 G G:.5 G:.5 G | G:.5 G:.5 G:.5 G:.5 G G | G G G D | E E D:2 | B B A A | G:4',
+    chords: 'G | C:2 G:2 | G:2 D7:2 | G | G | C:2 G:2 | G:2 D7:2 | G | G | G | G | G | G | C:2 G:2 | G:2 D7:2 | G' },
+  { id: 'wheels', title: 'The Wheels on the Bus', by: 'Traditional', level: 'Easy', key: -1, time: [4, 4], bpm: 126,
+    notes: 'C | F F:.5 F:.5 F A | C5 A F:2 | G E C:2 | C5 A F C | F F:.5 F:.5 F A | C5 A F:2 | G:2 C C | F:3',
+    chords: '- | F | F | C7 | F | F | F | C7 | F' },
 ];
