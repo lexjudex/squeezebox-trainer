@@ -60,9 +60,10 @@ export function toButtons(groups, key = 0) {
   let near = C_COL + Math.max(-6, Math.min(6, key));
   const out = [], marked = new Map();
   let held = null; // a repeated bass note stays on the same button while the chords are in reach
-  const single = (t, d, midi) => {
-    const pc = mod(midi, 12), f = columnFor(pc, near), c = columnFor(pc - 4, near);
-    if (held?.pc === pc && Math.abs(held.col - near) <= 3) out.push({ t, d, col: held.col, row: held.row });
+  const single = (t, d, midi, btn) => {
+    const pc = mod(midi, 12), f = columnFor(pc, near), c = columnFor(mod(pc - 4, 12), near);
+    if (btn) out.push(btn === 'counter' ? { t, d, col: c, row: 0 } : { t, d, col: f, row: 1 });
+    else if (held?.pc === pc && Math.abs(held.col - near) <= 3) out.push({ t, d, col: held.col, row: held.row });
     else if (Math.abs(c - near) + 0.6 < Math.abs(f - near)) out.push({ t, d, col: c, row: 0 });
     else out.push({ t, d, col: f, row: 1 });
     held = { pc, col: out.at(-1).col, row: out.at(-1).row };
@@ -75,13 +76,17 @@ export function toButtons(groups, key = 0) {
     const notes = [...g.notes].sort((a, b) => a - b), next = groups[i + 1];
     // A bass note belongs with the chord it leads into, so start from that chord's column
     if (next && next.t - g.t <= 2 && new Set(next.notes.map(n => mod(n, 12))).size > 1) near = matchChord(next.notes, near).col;
+    // Shorthand chords count too: one written note standing for a chord button
+    if (next && next.t - g.t <= 2 && next.notes.length === 1 && (next.word || marked.has(next.notes[0]))) near = columnFor(mod(next.notes[0], 12), near);
     const pcs = new Set(notes.map(n => mod(n, 12)));
-    if (pcs.size === 1) {
+    if (g.word && notes.length === 2 && notes[1] - notes[0] > 9) { // bass and shorthand chord pressed together
+      near = columnFor(mod(notes[1], 12), near); out.push({ t: g.t, d: g.d, col: near, row: ROW[g.word] }); single(g.t, g.d, notes[0], g.btn);
+    } else if (pcs.size === 1) {
       // Accordion shorthand: a single written note marked M, m, 7 or d means the chord button.
       if (g.word) marked.set(notes[0], g.word);
       const w = marked.get(notes[0]);
       if (w) { near = columnFor(mod(notes[0], 12), near); out.push({ t: g.t, d: g.d, col: near, row: ROW[w] }); }
-      else single(g.t, g.d, notes[0]);
+      else single(g.t, g.d, notes[0], g.btn);
     } else if (notes.length >= 4 && notes[1] - notes[0] >= 5 && new Set(notes.slice(1).map(n => mod(n, 12))).size >= 3) {
       chord(g.t, g.d, notes.slice(1)); single(g.t, g.d, notes[0]);
     } else chord(g.t, g.d, notes);

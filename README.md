@@ -23,6 +23,8 @@ Press **Start in headset**.
 
 Lyrics in a MusicXML file show under the notes, and the Lyrics button hides them. Words for the built-in songs are in `js/lyrics.js`.
 
+Printed accordion labels on the bass staff are followed: `Am`, `G7` or `CM` over a note is a chord button, and a letter such as `B` is a bass button, or a counterbass button if it is underlined.
+
 Repeats and first and second endings are followed. D.C., D.S. and coda jumps are not.
 
 ## Credits

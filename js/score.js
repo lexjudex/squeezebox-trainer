@@ -209,7 +209,13 @@ export function readXML(xml, opts = {}) {
             const u = { half: 2, quarter: 1, eighth: 0.5, whole: 4 }[e.querySelector('beat-unit')?.textContent] || 1;
             tempi.push({ m: mi, off: pos, bpm: parseFloat(pm.textContent) * u * (e.querySelector('beat-unit-dot') ? 1.5 : 1) });
           }
-          const w = e.querySelector('words')?.textContent.trim(); if (w && WORD[w]) words.push({ off: pos, staff: num(e, 'staff', 1), w: WORD[w] });
+          // Accordion labels: "m" or "Am" over a note is a chord button, "A" under one is a bass button, underlined for counterbass
+          for (const we of e.querySelectorAll('words')) {
+            const w = we.textContent.trim().replace('♯', '#').replace('♭', 'b'), c = /^([A-G][#b]?)?(M|maj|m|min|7|d|dim)$/.exec(w), at = { off: pos, staff: num(e, 'staff', 1) };
+            const pcOf = s => mod(STEP_PC[s[0]] + (s[1] === '#' ? 1 : s[1] === 'b' ? -1 : 0), 12);
+            if (c) words.push({ ...at, w: WORD[c[2]], pc: c[1] ? pcOf(c[1]) : null });
+            else if (/^[A-G][#b]?$/.test(w)) words.push({ ...at, btn: +we.getAttribute('underline') ? 'counter' : 'bass', pc: pcOf(w) });
+          }
           break;
         }
         case 'harmony': {
@@ -232,7 +238,10 @@ export function readXML(xml, opts = {}) {
           notes.push({ m: mi, off: at, d, staff: num(e, 'staff', 1), part: pi, midi: Math.round(STEP_PC[p.querySelector('step').textContent.trim()] + num(p, 'alter') + 12 * (num(p, 'octave') + 1)) + transpose, name: transpose % 12 ? '' : p.querySelector('step').textContent.trim() + (ACC[num(p, 'alter')] ?? ''), tied: ties.includes('stop'), finger: e.querySelector('fingering')?.textContent.trim() || '' });
         }
       }
-      words.forEach(w => { const n = notes.find(n => n.m === mi && n.part === pi && n.staff === w.staff && Math.abs(n.off - w.off) < 0.01); if (n) n.word = w.w; });
+      words.forEach(w => {
+        const at = notes.filter(n => n.m === mi && n.part === pi && n.staff === w.staff && Math.abs(n.off - w.off) < 0.01 && (w.pc == null || mod(n.midi - transpose, 12) === w.pc)).sort((a, b) => a.midi - b.midi);
+        if (at.length) { if (w.w) at.at(-1).word = w.w; else at[0].btn = w.btn; }
+      });
       const full = beats * 4 / type;
       if (!pi) {
         Object.assign(m, { beats, type, len: max > 0 ? Math.min(max, full) || full : full });
@@ -280,7 +289,7 @@ export function readXML(xml, opts = {}) {
       const at = b.t + n.off;
       if (n.tied) { const p = out.findLast(o => o.midi === n.midi && Math.abs(o.t + o.d - at) < 0.02); if (p) { p.d += n.d; return; } }
       const dup = out.findLast(o => o.midi === n.midi && Math.abs(o.t - at) < 0.01); if (dup) { dup.d = Math.max(dup.d, n.d); return; }
-      out.push({ t: at, d: n.d, midi: n.midi, name: n.name, finger: n.finger, word: n.word });
+      out.push({ t: at, d: n.d, midi: n.midi, name: n.name, finger: n.finger, word: n.word, btn: n.btn });
     }));
     return out;
   };
@@ -297,7 +306,7 @@ export function readXML(xml, opts = {}) {
     const by = byM(harm, () => true), ch = []; bars.forEach(b => by[b.src].forEach(h => ch.push({ t: b.t + h.off, pc: h.pc, type: h.type })));
     left = oompah(bars, ch, key);
   } else if (lh !== 'none') {
-    const g = []; for (const n of line(lh)) { const p = g.at(-1); if (p && Math.abs(p.t - n.t) < 0.02) { p.notes.push(n.midi); p.d = Math.max(p.d, n.d); p.word ||= n.word; } else g.push({ t: n.t, d: n.d, notes: [n.midi], word: n.word }); }
+    const g = []; for (const n of line(lh)) { const p = g.at(-1); if (p && Math.abs(p.t - n.t) < 0.02) { p.notes.push(n.midi); p.d = Math.max(p.d, n.d); p.word ||= n.word; p.btn ||= n.btn; } else g.push({ t: n.t, d: n.d, notes: [n.midi], word: n.word, btn: n.btn }); }
     left = toButtons(g, key);
     const c = left.filter(b => b.approx).length; if (c) warnings.push(`${c} left-hand ${c > 1 ? 'chords have' : 'chord has'} no exact button, so the closest one is shown.`);
   }
