@@ -69,7 +69,7 @@ class Board {
     const t = tex(1600, Math.round(D * px), (c, w, h) => {
       for (const [m, p] of this.pos) if (!p.b) {
         const x = (p.x - p.w / 2 + this.w / 2) * px; c.fillStyle = '#fbf7ef'; c.fillRect(x + 1.5, 0, p.w * px - 3, h);
-        if (S.names || m % 12 === 0) { c.save(); c.translate(x + p.w * px / 2, flip ? h * 0.17 : h * 0.83); if (this.worn) c.rotate(-Math.PI / 2); c.fillStyle = m % 12 === 0 ? '#b3122b' : '#5b4a4d'; c.font = `700 ${Math.min(k * px * 0.52, 44)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(noteName(m, song.key) + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), 0, 0); c.restore(); }
+        if (S.names || m % 12 === 0) { c.save(); c.translate(x + p.w * px / 2, flip ? h * 0.17 : h * 0.83); if (this.worn) c.rotate(-Math.PI / 2); c.fillStyle = m % 12 === 0 ? '#b3122b' : '#5b4a4d'; c.font = `700 ${Math.min(k * px * 0.52, 44)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('C D EF G A B'[m % 12] + (m % 12 === 0 ? Math.floor(m / 12) - 1 : ''), 0, 0); c.restore(); }
       }
       for (const p of this.pos.values()) if (p.b) { c.fillStyle = '#1a0f12'; c.fillRect((p.x - p.w / 2 + this.w / 2) * px, flip ? h * (1 - bh) : 0, p.w * px, h * bh); }
     });
