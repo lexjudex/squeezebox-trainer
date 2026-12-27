@@ -31,4 +31,6 @@ Repeats and first and second endings are followed. D.C., D.S. and coda jumps are
 
 The built-in songs are traditional or public domain melodies, arranged for this app. Greensleeves follows the CC0 accordion edition by Ralf Axel Gehlert at the [Mutopia Project](https://www.mutopiaproject.org).
 
+The Brahms lullaby and Die Lorelei follow [Mutopia Project](https://www.mutopiaproject.org) editions. The Mexican melodies were checked against [Beth's Notes](https://www.bethsnotesplus.com), Muss i denn against the Ebersberger Liedersammlung, and Die Gedanken sind frei against the Wikibooks Liederbuch. The arrangements are new. Cielito Lindo (1882) and Las Chiapanecas (1897) are public domain in the United States, but may still be protected in countries that count from the composer's death.
+
 Gymnopédie No. 1 (Erik Satie, 1888) is arranged for accordion from the [Mutopia Project](https://www.mutopiaproject.org) edition typeset by Evin Robertson, released as CC0.

@@ -9,13 +9,14 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 /* ---------- writing ---------- */
 
-function pieces(a, b, isTrip) { // split a span (ticks) into printable note lengths
+function pieces(a, b, isTrip, o = 0, B = Q) { // split a span (ticks) into printable note lengths; beats of B ticks are counted from o
   const out = [];
   while (a < b) {
     const beatEnd = (Math.floor(a / Q) + 1) * Q; let end = b;
     if (isTrip(Math.floor(a / Q))) end = Math.min(b, beatEnd);
     else for (let q = Math.floor(a / Q) + 1; q * Q < b; q++) if (isTrip(q)) { end = q * Q; break; }
-    if (a % Q && end > beatEnd && (end - a) !== 12) end = beatEnd;
+    const next = o + (Math.floor((a - o) / B) + 1) * B;
+    if (B !== Q ? end > next && end - a !== 2 * B : (a - o) % B && end > next && end - a !== 12) end = next;
     const trip = isTrip(Math.floor(a / Q)) && !(a % Q === 0 && end - a >= Q);
     const d = (trip ? [8, 4] : [48, 36, 24, 18, 12, 9, 6, 3]).find(x => x <= end - a) ?? end - a;
     out.push({ a, d, trip }); a += d;
@@ -45,7 +46,7 @@ export function writeXML(s) {
         const evs = v.ev.filter(e => e.t < t1 && e.t + e.d > t0);
         const emit = (a, b, e) => {
           if (!e && a === t0 && b === t1) { x += `<note><rest measure="yes"/><duration>${bar.len}</duration>${tail}<staff>${si + 1}</staff></note>`; return; }
-          for (const pc of pieces(a, b, isTrip)) {
+          for (const pc of pieces(a, b, isTrip, v.trips?.size ? 0 : t0, !v.trips?.size && bar.type === 8 && bar.beats % 3 === 0 ? 18 : Q)) {
             const [type, dot, tr] = TYPES[pc.d] || ['eighth'];
             const st = pc.trip && pc.a % Q === 0, en = pc.trip && (pc.a + pc.d) % Q === 0;
             if (e?.word && pc.a === e.t) x += `<direction placement="above"><direction-type><words>${e.word}</words></direction-type><staff>${si + 1}</staff></direction>`;
