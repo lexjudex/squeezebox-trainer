@@ -38,3 +38,5 @@ The built-in songs are traditional or public domain melodies, arranged for this 
 The Brahms lullaby and Die Lorelei follow [Mutopia Project](https://www.mutopiaproject.org) editions. The Mexican melodies were checked against [Beth's Notes](https://www.bethsnotesplus.com), Muss i denn against the Ebersberger Liedersammlung, and Die Gedanken sind frei against the Wikibooks Liederbuch. The arrangements are new. Cielito Lindo (1882) and Las Chiapanecas (1897) are public domain in the United States, but may still be protected in countries that count from the composer's death.
 
 Gymnopédie No. 1 (Erik Satie, 1888) is arranged for accordion from the [Mutopia Project](https://www.mutopiaproject.org) edition typeset by Evin Robertson, released as CC0.
+
+The Toccata and Fugue in D minor (J. S. Bach, BWV 565) follow the [Mutopia Project](https://www.mutopiaproject.org) edition, released as CC0. They are new accordion arrangements with note lengths doubled for easier reading. The toccata is complete in outline; the fugue stops after its first section, with an added ending.

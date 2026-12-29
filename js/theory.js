@@ -39,7 +39,8 @@ export function buttonNotes(col, row) {
 }
 function columnFor(pc, near) {
   const f = mod(pc * 7, 12), opts = [f - 12, f].map(x => x + C_COL).filter(c => c >= 0 && c < COLS);
-  return opts.reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a));
+  const far = c => Math.abs(c - near) + Math.abs(c - C_COL) * 0.01; // on a tie, stay near the middle
+  return opts.reduce((a, b) => (far(b) < far(a) ? b : a));
 }
 const SHAPES = [['maj', [0, 4, 7]], ['min', [0, 3, 7]], [7, [0, 4, 10]], [7, [0, 4, 7, 10]], ['dim', [0, 3, 6]], ['dim', [0, 3, 9]], ['dim', [0, 3, 6, 9]]];
 function matchChord(notes, near) {

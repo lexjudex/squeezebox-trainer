@@ -8,5 +8,20 @@
     "file": "gymnopedie-1.musicxml",
     "title": "Gymnopédie No. 1",
     "level": "Challenge"
+  },
+  {
+    "file": "toccata-opening-easy.musicxml",
+    "title": "Toccata in D minor, easy opening (Bach)",
+    "level": "Medium"
+  },
+  {
+    "file": "toccata.musicxml",
+    "title": "Toccata in D minor (Bach)",
+    "level": "Challenge"
+  },
+  {
+    "file": "fugue-opening.musicxml",
+    "title": "Fugue in D minor, opening (Bach)",
+    "level": "Challenge"
   }
 ]
